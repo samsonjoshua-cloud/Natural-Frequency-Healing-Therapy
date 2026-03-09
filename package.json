@@ -1,0 +1,27 @@
+{
+  "name": "healing-audios",
+  "version": "3.0.0",
+  "description": "Natural sound therapy for relaxation and meditation: Ocean waves, rain sounds, forest & birds, wind sounds, water fountain, Tibetan singing bowls",
+  "repository": "github:evoluteur/healing-frequencies",
+  "homepage": "https://evoluteur.github.io/healing-frequencies/",
+  "copyright": "(c) 2026 Olivier Giulieri",
+  "author": "Olivier Giulieri (https://evoluteur.github.io/)",
+  "license": "MIT",
+  "keywords": [
+    "sound",
+    "therapy",
+    "healing",
+    "natural",
+    "relaxation",
+    "meditation",
+    "ocean",
+    "rain",
+    "forest",
+    "birds",
+    "wind",
+    "fountain",
+    "singing",
+    "bowls",
+    "audio"
+  ]
+}

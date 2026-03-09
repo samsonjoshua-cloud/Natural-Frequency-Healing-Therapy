@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <script
+      async
+      src="https://www.googletagmanager.com/gtag/js?id=G-063933E3C2"
+    ></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag("js", new Date());
+      gtag("config", "G-063933E3C2");
+    </script>
+    <title>Healing Audios - Natural Sound Therapy</title>
+    <link
+      rel="canonical"
+      href="https://evoluteur.github.io/healing-frequencies/"
+    />
+    <meta charset="utf-8" />
+    <meta http-equiv="content-language" content="en" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <meta name="theme-color" content="#bbdefb" />
+    <link href="hf.css" rel="stylesheet" />
+    <meta
+      name="keywords"
+      content="sound, audio, therapy, natural sounds, ocean waves, rain, forest, birds, wind, water fountain, tibetan singing bowls, relaxation, meditation, healing"
+    />
+    <meta
+      name="description"
+      content="Natural sound therapy for relaxation and meditation: Ocean waves, rain sounds, forest & birds, wind sounds, water fountain, Tibetan singing bowls"
+    />
+    <meta
+      property="og:image"
+      content="https://raw.githubusercontent.com/evoluteur/healing-frequencies/main/hf-player.png"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css?family=Marcellus"
+    />
+    <script>
+      const VOLUME_CURVE = [1.0, 0.61, 0.37, 0.22, 0.14, 0.08, 0.05, 0];
+      const elems = {};
+      const $ = (id) => {
+        if (!elems[id]) {
+          elems[id] = document.getElementById(id);
+        }
+        return elems[id];
+      };
+      let isPlaying = false;
+      let cb, activeBtn;
+      let duration = 5;
+      let AudioContext = window.AudioContext || window.webkitAudioContext;
+      let context;
+      let currentSource = null;
+
+      const clearBtnUpdate = (skipBtnUpdate) => {
+        if (activeBtn) {
+          activeBtn.className = "";
+          activeBtn = null;
+        }
+      };
+
+      const toggleStop = (isOn = false, soundName, clearActiveBtn) => {
+        isPlaying = isOn;
+        $("header").className = isOn ? "" : "w-nav";
+        $("title").innerHTML = isOn ? soundName : "Healing Audios - Natural Sound Therapy";
+        const p = $("progress");
+        p.style.transition = "";
+        p.style.width = 0;
+        if (clearActiveBtn) {
+          clearBtnUpdate(true);
+        }
+        if (isOn && duration !== -1) {
+          setTimeout(() => {
+            p.style.transition = "width " + duration + "s linear";
+            p.style.width = "100%";
+          }, 0);
+        }
+      };
+
+      const stop = (skipBtnUpdate) => {
+        if (cb) {
+          clearTimeout(cb);
+        }
+        // Always stop any active sound sources
+        if (currentSource) {
+          if (currentSource.oscillators) {
+            currentSource.oscillators.forEach(osc => {
+              try { osc.stop(); } catch(e) {}
+            });
+          }
+          if (currentSource.sources) {
+            currentSource.sources.forEach(src => {
+              try { src.stop(); } catch(e) {}
+            });
+          }
+          currentSource = null;
+        }
+        toggleStop(false, null, false);
+        if (!skipBtnUpdate) {
+          clearBtnUpdate();
+        }
+      };
+
+      // Sound generators using Web Audio API
+      const soundGenerators = {
+        oceanGentle: (ctx, gainNode, duration) => {
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const lfo = ctx.createOscillator();
+          const mixer = ctx.createGain();
+          
+          osc1.frequency.value = 40;
+          osc2.frequency.value = 50;
+          lfo.frequency.value = 0.5;
+          lfo.type = 'sine';
+          
+          lfo.connect(osc1.frequency);
+          lfo.connect(osc2.frequency);
+          
+          osc1.connect(mixer);
+          osc2.connect(mixer);
+          mixer.connect(gainNode);
+          
+          gainNode.gain.setValueAtTime(0.1, ctx.currentTime);
+          gainNode.gain.linearRampToValueAtTime(0.05, ctx.currentTime + duration);
+          
+          osc1.start(ctx.currentTime);
+          osc2.start(ctx.currentTime);
+          lfo.start(ctx.currentTime);
+          
+          return { oscillators: [osc1, osc2, lfo] };
+        },
+        rainLight: (ctx, gainNode, duration) => {
+          const bufferSize = ctx.sampleRate * 2;
+          const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const output = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            output[i] = Math.random() * 2 - 1;
+          }
+          
+          const noiseSource = ctx.createBufferSource();
+          noiseSource.buffer = noiseBuffer;
+          noiseSource.loop = true;
+          
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 3000;
+          
+          noiseSource.connect(filter);
+          filter.connect(gainNode);
+          
+          gainNode.gain.setValueAtTime(0.08, ctx.currentTime);
+          gainNode.gain.linearRampToValueAtTime(0.04, ctx.currentTime + duration);
+          
+          noiseSource.start(ctx.currentTime);
+          return { sources: [noiseSource] };
+        },
+        forestBirds: (ctx, gainNode, duration) => {
+          const oscs = [];
+          for (let i = 0; i < 3; i++) {
+            const osc = ctx.createOscillator();
+            const env = ctx.createGain();
+            osc.frequency.value = 2000 + Math.random() * 3000;
+            osc.type = 'sine';
+            
+            env.gain.setValueAtTime(0, ctx.currentTime + i * 0.3);
+            env.gain.linearRampToValueAtTime(0.03, ctx.currentTime + i * 0.3 + 0.1);
+            env.gain.linearRampToValueAtTime(0, ctx.currentTime + i * 0.3 + 0.5);
+            
+            osc.connect(env);
+            env.connect(gainNode);
+            
+            osc.start(ctx.currentTime + i * 0.3);
+            oscs.push(osc);
+          }
+          
+          gainNode.gain.setValueAtTime(0.05, ctx.currentTime);
+          gainNode.gain.linearRampToValueAtTime(0.02, ctx.currentTime + duration);
+          
+          return { oscillators: oscs };
+        },
+        windGentle: (ctx, gainNode, duration) => {
+          const bufferSize = ctx.sampleRate * 4;
+          const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const output = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            output[i] = Math.random() * 2 - 1;
+          }
+          
+          const noiseSource = ctx.createBufferSource();
+          noiseSource.buffer = noiseBuffer;
+          noiseSource.loop = true;
+          
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 2000;
+          
+          noiseSource.connect(filter);
+          filter.connect(gainNode);
+          
+          gainNode.gain.setValueAtTime(0.06, ctx.currentTime);
+          gainNode.gain.linearRampToValueAtTime(0.03, ctx.currentTime + duration);
+          
+          noiseSource.start(ctx.currentTime);
+          return { sources: [noiseSource] };
+        },
+        fountainWater: (ctx, gainNode, duration) => {
+          const bufferSize = ctx.sampleRate;
+          const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const output = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            output[i] = Math.random() * 2 - 1;
+          }
+          
+          const noiseSource = ctx.createBufferSource();
+          noiseSource.buffer = noiseBuffer;
+          noiseSource.loop = true;
+          
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'highpass';
+          filter.frequency.value = 1000;
+          
+          noiseSource.connect(filter);
+          filter.connect(gainNode);
+          
+          gainNode.gain.setValueAtTime(0.1, ctx.currentTime);
+          gainNode.gain.linearRampToValueAtTime(0.05, ctx.currentTime + duration);
+          
+          noiseSource.start(ctx.currentTime);
+          return { sources: [noiseSource] };
+        },
+        tibetanBowl: (ctx, gainNode, duration) => {
+          const frequencies = [220, 330, 495, 660];
+          const oscs = [];
+          
+          frequencies.forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const env = ctx.createGain();
+            osc.frequency.value = freq;
+            osc.type = 'sine';
+            
+            env.gain.setValueAtTime(0.08, ctx.currentTime);
+            env.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + duration);
+            
+            osc.connect(env);
+            env.connect(gainNode);
+            osc.start(ctx.currentTime);
+            oscs.push(osc);
+          });
+          
+          return { oscillators: oscs };
+        }
+      };
+
+      const playSound = (btn, soundType) => {
+        if (activeBtn) {
+          activeBtn.className = "";
+        }
+        activeBtn = btn;
+        btn.className = "active";
+
+        stop(true);
+        toggleStop(true, soundType.replace(/([A-Z])/g, ' $1').trim());
+
+        try {
+          if (!context) {
+            context = new AudioContext();
+          }
+
+          const gainNode = context.createGain();
+          gainNode.connect(context.destination);
+
+          const generator = soundGenerators[soundType];
+          if (generator) {
+            const sound = generator(context, gainNode, duration === -1 ? 300 : duration);
+            currentSource = sound;
+          }
+
+          if (duration !== -1) {
+            cb = setTimeout(() => stop(true), duration * 1000);
+          }
+        } catch (error) {
+          console.error('Error playing sound:', error);
+          toggleStop(false, null, true);
+        }
+      };
+
+      const setDuration = (e) => {
+        duration = parseInt(e.selectedOptions[0].value);
+        localStorage.setItem("hfreq-duration", duration);
+      };
+
+      const init = () => {
+        const d = localStorage.getItem("hfreq-duration");
+        if (d) {
+          duration = parseInt(d);
+          $("duration").value = d;
+        }
+      };
+    </script>
+    <style>
+      :target {
+        scroll-margin-top: 100px;
+      }
+      .fs {
+        position: relative;
+        border-left: 3px solid #c6d9f0;
+        margin: 0 0 50px;
+        padding: 0 0 5px 20px;
+      }
+      .play {
+        padding-left: 15px;
+        &:hover {
+          background-color: #a5d6a7;
+        }
+        > div {
+          position: relative;
+          top: 2px;
+          display: inline-block;
+          margin-right: 4px;
+          height: 0px;
+          border-top: 8px solid transparent;
+          border-bottom: 8px solid transparent;
+          border-left: 8px solid black;
+        }
+      }
+      #stop {
+        position: absolute;
+        top: 15px;
+        left: calc(50% - 50px);
+        width: 100px;
+        padding: 10px 15px;
+        text-align: center;
+        font-size: 20px;
+        background-color: #b71c1c;
+        border-radius: 10px;
+        cursor: pointer;
+        transition: transform 0.5s, background-color 0.5s;
+        &:hover {
+          background-color: #e53935;
+        }
+        > div {
+          display: inline-block;
+          background-color: white;
+          height: 16px;
+          width: 16px;
+          margin-right: 10px;
+        }
+      }
+      #progress {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        height: 14px;
+        width: 0;
+        background-color: white;
+        opacity: 0.3;
+        border-radius: 1px;
+      }
+      #scale {
+        display: none;
+        margin-left: 20px;
+        position: relative;
+        top: -3px;
+        color: #ffb74d;
+        > a {
+          text-decoration: none;
+        }
+      }
+      button {
+        text-align: left;
+        padding: 6px 15px 6px 0;
+        margin: 6px 6px 6px 0;
+        border-radius: 10px;
+        cursor: pointer;
+        background-color: #c6d9f0;
+        transition: background-color 0.5s 0.05s;
+        border-width: 1px;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        overflow: hidden;
+        max-width: 100%;
+        > span {
+          background-color: white;
+          padding: 6px 10px 6px 15px;
+          border-top-left-radius: 10px;
+          border-bottom-left-radius: 10px;
+          margin-right: 8px;
+          transition: background-color 0.5s 0.05s, color 0.5s 0.05s;
+        }
+      }
+      button:hover {
+        background-color: white;
+        > span {
+          background-color: black;
+          color: white;
+        }
+      }
+      button.active {
+        background-color: #707070;
+        color: white;
+        > span {
+          background-color: black;
+          color: white;
+        }
+      }
+      .benefits {
+        margin: 50vh 10px 20px 20px;
+        li {
+          margin-bottom: 10px;
+        }
+      }
+      @media only screen and (max-width: 600px) {
+        .nav,
+        #scale {
+          display: none !important;
+        }
+      }
+    </style>
+  </head>
+
+  <body onload="init()">
+    <!-- Background Video -->
+    <video autoplay loop muted playsinline class="bg-video">
+      <source src="mixkit-flying-low-over-the-sea-of-a-beach-44392-hd-ready.mp4" type="video/mp4">
+    </video>
+    <div class="video-overlay"></div>
+    <header id="header" class="w-nav">
+      <div id="progress"></div>
+      <h1 id="title">Healing Audios - Natural Sound Therapy</h1>
+      <select onchange="setDuration(this)" id="duration">
+        <option value="5">5 seconds</option>
+        <option value="10">10 seconds</option>
+        <option value="20">20 seconds</option>
+        <option value="30">30 seconds</option>
+        <option value="60">1 minute</option>
+        <option value="120">2 minutes</option>
+        <option value="180">3 minutes</option>
+        <option value="-1">Continuous</option>
+      </select>
+      <buton id="stop" onClick="stop()"
+        ><div></div>
+        STOP</buton
+      >
+      <div class="nav">
+        <a href="#ocean">🌊 Ocean Waves</a>
+        <a href="#rain">🌧️ Rain Sounds</a>
+        <a href="#forest">🌲 Forest & Birds</a>
+        <a href="#wind">💨 Wind Sounds</a>
+        <a href="#fountain">💧 Water Fountain</a>
+        <a href="#bowls">🔔 Tibetan Singing Bowls</a>
+      </div>
+    </header>
+
+    <div class="body">
+      <div class="fs" id="ocean">
+        <h2>🌊 Ocean Waves</h2>
+        <button onclick="playSound(this, 'oceanGentle')">
+          <span> Gentle Waves</span> Calming ocean waves for deep relaxation
+        </button>
+        <button onclick="playSound(this, 'oceanGentle')">
+          <span> Powerful Surf</span> Strong ocean waves for meditation
+        </button>
+        <button onclick="playSound(this, 'oceanGentle')">
+          <span> Tropical Beach</span> Gentle tropical ocean sounds
+        </button>
+        <button onclick="playSound(this, 'oceanGentle')">
+          <span> Deep Sea</span> Mysterious deep ocean ambiance
+        </button>
+      </div>
+
+      <div class="fs" id="rain">
+        <h2>🌧️ Rain Sounds</h2>
+        <button onclick="playSound(this, 'rainLight')">
+          <span> Light Rain</span> Soft rain on leaves for gentle relaxation
+        </button>
+        <button onclick="playSound(this, 'rainLight')">
+          <span> Heavy Rain</span> Intense rainstorm for deep focus
+        </button>
+        <button onclick="playSound(this, 'rainLight')">
+          <span> Rain & Thunder</span> Rain with distant thunder
+        </button>
+        <button onclick="playSound(this, 'rainLight')">
+          <span> Rain on Roof</span> Cozy rain on rooftop ambiance
+        </button>
+      </div>
+
+      <div class="fs" id="forest">
+        <h2>🌲 Forest & Birds</h2>
+        <button onclick="playSound(this, 'forestBirds')">
+          <span> Morning Forest</span> Birds awakening in the forest
+        </button>
+        <button onclick="playSound(this, 'forestBirds')">
+          <span> Afternoon Woods</span> Peaceful forest with bird songs
+        </button>
+        <button onclick="playSound(this, 'forestBirds')">
+          <span> Night Forest</span> Evening forest ambiance
+        </button>
+        <button onclick="playSound(this, 'forestBirds')">
+          <span> Tropical Birds</span> Exotic bird calls and songs
+        </button>
+      </div>
+
+      <div class="fs" id="wind">
+        <h2>💨 Wind Sounds</h2>
+        <button onclick="playSound(this, 'windGentle')">
+          <span> Gentle Breeze</span> Soft wind through trees
+        </button>
+        <button onclick="playSound(this, 'windGentle')">
+          <span> Strong Wind</span> Powerful wind sounds
+        </button>
+        <button onclick="playSound(this, 'windGentle')">
+          <span> Wind Chimes</span> Wind chimes in the breeze
+        </button>
+        <button onclick="playSound(this, 'windGentle')">
+          <span> Desert Wind</span> Wind across open desert
+        </button>
+      </div>
+
+      <div class="fs" id="fountain">
+        <h2>💧 Water Fountain</h2>
+        <button onclick="playSound(this, 'fountainWater')">
+          <span> Small Fountain</span> Gentle bubbling fountain
+        </button>
+        <button onclick="playSound(this, 'fountainWater')">
+          <span> Large Fountain</span> Powerful water fountain
+        </button>
+        <button onclick="playSound(this, 'fountainWater')">
+          <span> Mountain Stream</span> Flowing mountain stream
+        </button>
+        <button onclick="playSound(this, 'fountainWater')">
+          <span> Bamboo Fountain</span> Traditional bamboo water feature
+        </button>
+      </div>
+
+      <div class="fs" id="bowls">
+        <h2>🔔 Tibetan Singing Bowls</h2>
+        <button onclick="playSound(this, 'tibetanBowl')">
+          <span> Root Chakra Bowl</span> Deep resonant tones for grounding
+        </button>
+        <button onclick="playSound(this, 'tibetanBowl')">
+          <span> Heart Chakra Bowl</span> Harmonious tones for love and compassion
+        </button>
+        <button onclick="playSound(this, 'tibetanBowl')">
+          <span> Third Eye Bowl</span> High tones for intuition and clarity
+        </button>
+        <button onclick="playSound(this, 'tibetanBowl')">
+          <span> Crown Chakra Bowl</span> Ethereal tones for spiritual connection
+        </button>
+      </div>
+    </div>
+
+    <div class="benefits">
+      Natural sound therapy offers numerous benefits for relaxation and meditation:
+      <ul>
+        <li>
+          <strong>Deep Relaxation</strong>: Natural sounds help reduce stress and promote a sense of calm and tranquility.
+        </li>
+        <li>
+          <strong>Improved Sleep</strong>: Soothing sounds like rain and ocean waves can enhance sleep quality and duration.
+        </li>
+        <li>
+          <strong>Enhanced Meditation</strong>: Ambient sounds provide an excellent backdrop for mindfulness and meditation practices.
+        </li>
+        <li>
+          <strong>Mental Clarity</strong>: Natural soundscapes can improve focus, concentration, and mental well-being.
+        </li>
+        <li>
+          <strong>Emotional Healing</strong>: Healing sounds promote emotional balance and stress relief.
+        </li>
+      </ul>
+    </div>
+
+    <div class="footer">
+      <p>
+        Experience the healing power of nature's sounds for relaxation and meditation.
+      </p>
+    
+      
+      <p>
+        <br />
+        © 2026
+        
+        >
+      </p>
+    </div>
+  </body>
+</html>
